@@ -1,0 +1,947 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Symbolic Solver</title>
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Arial Black', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            margin: 0;
+            padding: 20px;
+            color: white;
+            min-height: 100vh;
+        }
+        
+        #game-container {
+            max-width: 1200px;
+            margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            position: relative;
+        }
+        
+        h1 {
+            font-size: 3em;
+            color: #FF4444;
+            text-shadow: 3px 3px 0px rgba(0,0,0,0.3), -2px -2px 0px rgba(255,255,255,0.2);
+            letter-spacing: 2px;
+            margin: 20px 0;
+            transform: skew(-5deg);
+        }
+        
+        #board-wrapper {
+            background: linear-gradient(to bottom, #f0f0f0 0%, #e8e8e8 100%);
+            padding: 30px;
+            border: 8px solid #333;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.3);
+            position: relative;
+            max-width: 900px;
+            width: 100%;
+        }
+        
+        #board {
+            display: grid;
+            grid-template-columns: repeat(6, 1fr);
+            gap: 8px;
+            margin-bottom: 20px;
+        }
+        
+        .space {
+            width: 100%;
+            aspect-ratio: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            border: 3px solid #333;
+            border-radius: 12px;
+            font-size: 24px;
+            font-weight: 900;
+            position: relative;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            color: #000;
+            box-shadow: 
+                0 4px 0px rgba(0,0,0,0.2),
+                inset 0 1px 0 rgba(255,255,255,0.4);
+            cursor: pointer;
+        }
+        
+        .space:hover {
+            transform: translateY(-2px);
+            box-shadow: 
+                0 6px 0px rgba(0,0,0,0.2),
+                inset 0 1px 0 rgba(255,255,255,0.4);
+        }
+        
+        .space-label {
+            font-size: 28px;
+            font-weight: 900;
+            text-shadow: 1px 1px 0 rgba(0,0,0,0.2);
+            color: #000;
+        }
+        
+        .element {
+            background: linear-gradient(135deg, #a9a9a9 0%, #808080 100%);
+            color: #000;
+        }
+        
+        .formula {
+            background: linear-gradient(135deg, #7CFC00 0%, #32CD32 100%);
+            color: #000;
+        }
+        
+        .challenge {
+            background: linear-gradient(135deg, #FFFFE0 0%, #FFD700 100%);
+            color: #000;
+        }
+        
+        .penalty {
+            background: linear-gradient(135deg, #FF6347 0%, #DC143C 100%);
+            color: #000;
+        }
+        
+        .start {
+            background: linear-gradient(135deg, #00BFFF 0%, #0099CC 100%);
+            color: #000;
+        }
+        
+        .finish {
+            background: linear-gradient(135deg, #FFD700 0%, #FFA500 100%);
+            color: #333;
+            border: 4px solid #FF8C00;
+        }
+        
+        .space:nth-child(1),
+        .space:nth-child(6),
+        .space:nth-child(25),
+        .space:nth-child(30) {
+            border-width: 4px;
+            box-shadow: 
+                0 6px 0px rgba(0,0,0,0.3),
+                inset 0 2px 0 rgba(255,255,255,0.5),
+                0 0 0 2px rgba(0,0,0,0.1);
+        }
+        
+        .player1 {
+            box-shadow: 
+                -4px -4px 0px #FFA500,
+                4px -4px 0px #FFA500,
+                0 8px 0px rgba(0,0,0,0.2),
+                inset 0 1px 0 rgba(255,255,255,0.4);
+        }
+        
+        .player2 {
+            box-shadow: 
+                -4px -4px 0px #FFFF99,
+                4px -4px 0px #FFFF99,
+                0 8px 0px rgba(0,0,0,0.2),
+                inset 0 1px 0 rgba(255,255,255,0.4);
+        }
+        
+        .both-players {
+            box-shadow: 
+                -4px -4px 0px #FFA500,
+                4px -4px 0px #FFFF99,
+                0 8px 0px rgba(0,0,0,0.2),
+                inset 0 1px 0 rgba(255,255,255,0.4);
+        }
+        
+        .player-icon {
+            font-size: 32px;
+            position: absolute;
+            bottom: 3px;
+            left: 50%;
+            transform: translateX(-50%);
+            filter: drop-shadow(1px 1px 1px rgba(0,0,0,0.3));
+        }
+        
+        .player1-icon::before {
+            content: '♟';
+        }
+        
+        .player2-icon::before {
+            content: '♙';
+            color: #9933FF;
+        }
+        
+        #legend {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 10px;
+            padding: 20px;
+            background: rgba(0, 0, 0, 0.1);
+            border-radius: 10px;
+            margin-bottom: 20px;
+        }
+        
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 12px;
+            font-weight: bold;
+            padding: 8px;
+            background: rgba(0, 0, 0, 0.1);
+            border-radius: 6px;
+        }
+        
+        .legend-color {
+            width: 30px;
+            height: 30px;
+            border: 2px solid #000000;
+            border-radius: 6px;
+        }
+        
+        .legend-color.symbol { background: linear-gradient(135deg, #a9a9a9 0%, #808080 100%); }
+        .legend-color.formula { background: linear-gradient(135deg, #7CFC00 0%, #32CD32 100%); }
+        .legend-color.challenge { background: linear-gradient(135deg, #FFFFE0 0%, #FFD700 100%); }
+        .legend-color.penalty { background: linear-gradient(135deg, #FF6347 0%, #DC143C 100%); }
+        .legend-color.start { background: linear-gradient(135deg, #00BFFF 0%, #0099CC 100%); }
+        
+        #controls {
+            background: rgba(255,255,255,0.95);
+            padding: 20px;
+            border-radius: 15px;
+            text-align: center;
+            max-width: 400px;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.3);
+            margin-top: 20px;
+        }
+        
+        #dice-container {
+            margin: 15px 0;
+            color: #333;
+        }
+        
+        #dice {
+            font-size: 48px;
+            margin: 15px 0;
+            animation: bounce 0.6s ease-in-out;
+        }
+        
+        @keyframes bounce {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.2); }
+        }
+        
+        #roll-btn {
+            padding: 15px 40px;
+            font-size: 18px;
+            font-weight: bold;
+            cursor: pointer;
+            background: linear-gradient(135deg, #4CAF50 0%, #2E7D32 100%);
+            color: white;
+            border: 3px solid #1B5E20;
+            border-radius: 10px;
+            box-shadow: 0 4px 0px #1B5E20;
+            transition: all 0.1s ease;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        
+        #roll-btn:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 0px #1B5E20;
+        }
+        
+        #roll-btn:active:not(:disabled) {
+            transform: translateY(0);
+            box-shadow: 0 2px 0px #1B5E20;
+        }
+        
+        #roll-btn:disabled {
+            background: linear-gradient(135deg, #cccccc 0%, #999999 100%);
+            cursor: not-allowed;
+            box-shadow: 0 4px 0px #666666;
+        }
+        
+        #message {
+            font-size: 18px;
+            margin: 15px 0;
+            color: #333;
+            font-weight: bold;
+            min-height: 24px;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.1);
+        }
+        
+        #tile-indicator {
+            font-size: 14px;
+            margin: 10px 0;
+            color: #555;
+            font-weight: bold;
+            min-height: 18px;
+        }
+        
+        #analogue-indicator {
+            width: 120px;
+            height: 120px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 15px auto;
+            font-size: 18px;
+            font-weight: bold;
+            color: white;
+            border: 4px solid #333;
+            transition: all 0.3s ease;
+            box-shadow: 0 6px 15px rgba(0,0,0,0.3);
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.3);
+        }
+        
+        #modal, #rules-modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0,0,0,0.7);
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+        
+        #modal-content, #rules-modal-content {
+            background: linear-gradient(135deg, #ffffff 0%, #f5f5f5 100%);
+            padding: 30px;
+            border-radius: 15px;
+            width: 90%;
+            max-width: 400px;
+            text-align: center;
+            color: #333;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.4);
+            border: 3px solid #333;
+        }
+        
+        #task-question {
+            font-size: 18px;
+            font-weight: bold;
+            margin-bottom: 20px;
+            color: #333;
+        }
+        
+        #modal-content input {
+            margin: 15px 0;
+            padding: 12px;
+            width: 90%;
+            font-size: 16px;
+            border: 2px solid #4CAF50;
+            border-radius: 8px;
+            font-weight: bold;
+        }
+        
+        #modal-content button, #rules-modal-content button {
+            padding: 12px 30px;
+            margin: 8px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: bold;
+            color: white;
+            background: linear-gradient(135deg, #4CAF50 0%, #2E7D32 100%);
+            border: 3px solid #1B5E20;
+            border-radius: 8px;
+            box-shadow: 0 4px 0px #1B5E20;
+            transition: all 0.1s ease;
+            text-transform: uppercase;
+        }
+        
+        #modal-content button:hover, #rules-modal-content button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 0px #1B5E20;
+        }
+        
+        #timer {
+            font-size: 28px;
+            font-weight: bold;
+            color: #FF4444;
+            margin: 15px 0;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.2);
+        }
+        
+        #rules-btn {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            padding: 12px 24px;
+            font-size: 16px;
+            cursor: pointer;
+            background: linear-gradient(135deg, #2196F3 0%, #1565C0 100%);
+            color: white;
+            border: 3px solid #0D47A1;
+            border-radius: 10px;
+            font-weight: bold;
+            box-shadow: 0 4px 0px #0D47A1;
+            transition: all 0.1s ease;
+            text-transform: uppercase;
+            z-index: 500;
+        }
+        
+        #rules-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 0px #0D47A1;
+        }
+        
+        #close-rules {
+            background: linear-gradient(135deg, #f44336 0%, #c62828 100%) !important;
+            border-color: #7f0000 !important;
+            box-shadow: 0 4px 0px #7f0000 !important;
+        }
+        
+        #rules-modal-content {
+            max-width: 500px;
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+        
+        #rules-modal-content h2 {
+            color: #FF4444;
+            font-size: 24px;
+            margin-bottom: 15px;
+        }
+        
+        #rules-modal-content p {
+            text-align: left;
+            margin: 10px 0;
+            color: #333;
+            font-weight: 500;
+        }
+        
+        @media (max-width: 768px) {
+            h1 {
+                font-size: 2em;
+            }
+            
+            #board-wrapper {
+                padding: 15px;
+            }
+            
+            .space {
+                font-size: 16px;
+            }
+            
+            .space-label {
+                font-size: 18px;
+            }
+            
+            #legend {
+                grid-template-columns: repeat(3, 1fr);
+                gap: 8px;
+            }
+        }
+        
+        @media (max-width: 480px) {
+            h1 {
+                font-size: 1.5em;
+            }
+            
+            #board {
+                gap: 5px;
+            }
+            
+            #board-wrapper {
+                padding: 10px;
+            }
+            
+            .space {
+                font-size: 14px;
+            }
+            
+            .space-label {
+                font-size: 14px;
+            }
+            
+            #legend {
+                grid-template-columns: repeat(2, 1fr);
+            }
+            
+            #analogue-indicator {
+                width: 100px;
+                height: 100px;
+                font-size: 16px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <button id="rules-btn">📋 RULES</button>
+    
+    <div id="game-container">
+        <h1>SYMBOLIC SOLVER</h1>
+        
+        <div id="board-wrapper">
+            
+            <div id="legend">
+                <div class="legend-item">
+                    <div class="legend-color symbol"></div>
+                    <span>SYMBOL</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color formula"></div>
+                    <span>FORMULA</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color challenge"></div>
+                    <span>CHALLENGE</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color penalty"></div>
+                    <span>PENALTY</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color start"></div>
+                    <span>START</span>
+                </div>
+            </div>
+            
+            <div id="board"></div>
+        </div>
+        
+        <div id="controls">
+            <div id="dice-container">
+                <div id="dice">🎲</div>
+                <button id="roll-btn">Player 1 Roll Dice</button>
+            </div>
+            <div id="message"></div>
+            <div id="tile-indicator">Player 1 is on a Blue Start Tile | Player 2 is on a Blue Start Tile</div>
+            <div id="analogue-indicator">START</div>
+        </div>
+    </div>
+    
+    <div id="modal">
+        <div id="modal-content">
+            <p id="task-question"></p>
+            <div id="timer">Time: 10</div>
+            <input type="text" id="task-answer" placeholder="Enter your answer">
+            <button id="submit-answer">SUBMIT</button>
+        </div>
+    </div>
+    
+    <div id="rules-modal">
+        <div id="rules-modal-content">
+            <h2>🎮 RULES</h2>
+            <p><strong>1.</strong> Players take turns rolling a die to move along the board.</p>
+            <p><strong>2.</strong> Land on a Symbol, Formula, or Challenge tile to answer a chemistry question within the time limit (10s for Symbol, 45s for Formula, 60s for Challenge).</p>
+            <p><strong>3.</strong> Correct answers keep you in place; incorrect answers move you back 1 space.</p>
+            <p><strong>4.</strong> Penalty or Red tiles move you back 2 spaces.</p>
+            <p><strong>5.</strong> To win, reach the Finish tile and correctly answer the final question.</p>
+            <button id="close-rules">CLOSE</button>
+        </div>
+    </div>
+    
+    <script>
+        // Create audio context for timer music
+        let audioContext = null;
+        let timerOscillators = [];
+        
+        function initAudioContext() {
+            if (!audioContext) {
+                audioContext = new (window.AudioContext || window.webkitAudioContext)();
+            }
+        }
+        
+        function playTimerTone(frequency, duration) {
+            initAudioContext();
+            const now = audioContext.currentTime;
+            const osc = audioContext.createOscillator();
+            const gain = audioContext.createGain();
+            
+            osc.connect(gain);
+            gain.connect(audioContext.destination);
+            
+            osc.frequency.value = frequency;
+            osc.type = 'sine';
+            
+            gain.gain.setValueAtTime(0.1, now);
+            gain.gain.exponentialRampToValueAtTime(0.01, now + duration);
+            
+            osc.start(now);
+            osc.stop(now + duration);
+            
+            timerOscillators.push(osc);
+        }
+        
+        function stopAllTones() {
+            timerOscillators.forEach(osc => {
+                try {
+                    osc.stop();
+                } catch (e) {}
+            });
+            timerOscillators = [];
+        }
+        
+
+
+        const boardSize = 30;
+        const spaces = [
+            { type: 'start', label: 'START' },
+            { type: 'element', question: 'Write the symbol for Sodium.', answer: 'Na' },
+            { type: 'formula', question: 'Write the formula for Calcium Chloride.', answer: 'CaCl2' },
+            { type: 'challenge', question: 'Balance: H2 + O2 = H2O', answer: '2H2 + O2 = 2H2O' },
+            { type: 'penalty', action: 'Go back 2 spaces.' },
+            { type: 'element', question: 'Write the symbol for Calcium.', answer: 'Ca' },
+            { type: 'formula', question: 'Write the formula for Ammonia.', answer: 'NH3' },
+            { type: 'challenge', question: 'Balance: Na + Cl2 = NaCl', answer: '2Na + Cl2 = 2NaCl' },
+            { type: 'penalty', action: 'Go back 2 spaces.' },
+            { type: 'element', question: 'Write the symbol for Oxygen.', answer: 'O' },
+            { type: 'formula', question: 'Write the formula for Sodium Chloride.', answer: 'NaCl' },
+            { type: 'challenge', question: 'Balance: CH4 + O2 = CO2 + H2O', answer: 'CH4 + 2O2 = CO2 + 2H2O' },
+            { type: 'penalty', action: 'Go back 2 spaces.' },
+            { type: 'element', question: 'Write the symbol for Hydrogen.', answer: 'H' },
+            { type: 'formula', question: 'Write the formula for Water.', answer: 'H2O' },
+            { type: 'challenge', question: 'Balance: N2 + H2 = NH3', answer: 'N2 + 3H2 = 2NH3' },
+            { type: 'penalty', action: 'Go back 2 spaces.' },
+            { type: 'element', question: 'Write the symbol for Carbon.', answer: 'C' },
+            { type: 'formula', question: 'Write the formula for Carbon Dioxide.', answer: 'CO2' },
+            { type: 'challenge', question: 'Balance: Fe + O2 = Fe2O3', answer: '4Fe + 3O2 = 2Fe2O3' },
+            { type: 'penalty', action: 'Go back 2 spaces.' },
+            { type: 'element', question: 'Write the symbol for Nitrogen.', answer: 'N' },
+            { type: 'formula', question: 'Write the formula for Magnesium Oxide.', answer: 'MgO' },
+            { type: 'challenge', question: 'Balance: Al + O2 = Al2O3', answer: '4Al + 3O2 = 2Al2O3' },
+            { type: 'penalty', action: 'Go back 2 spaces.' },
+            { type: 'element', question: 'Write the symbol for Chlorine.', answer: 'Cl' },
+            { type: 'formula', question: 'Write the formula for Potassium Hydroxide.', answer: 'KOH' },
+            { type: 'challenge', question: 'Balance: C2H6 + O2 = CO2 + H2O', answer: '2C2H6 + 7O2 = 4CO2 + 6H2O' },
+            { type: 'penalty', action: 'Go back 2 spaces.' },
+            { type: 'finish', label: 'FINISH', question: 'Write the formula for Aluminum Sulfate.', answer: 'Al2(SO4)3' }
+        ];
+
+        let playerPositions = [0, 0];
+        let currentPlayer = 0;
+        let gameOver = false;
+        let questionAskedThisTurn = false;
+        let timerInterval = null;
+        let timeLeft = 10;
+
+        const board = document.getElementById('board');
+        const diceDisplay = document.getElementById('dice');
+        const rollBtn = document.getElementById('roll-btn');
+        const message = document.getElementById('message');
+        const tileIndicator = document.getElementById('tile-indicator');
+        const analogueIndicator = document.getElementById('analogue-indicator');
+        const modal = document.getElementById('modal');
+        const taskQuestion = document.getElementById('task-question');
+        const taskAnswer = document.getElementById('task-answer');
+        const submitAnswer = document.getElementById('submit-answer');
+        const timerDisplay = document.getElementById('timer');
+        const rulesBtn = document.getElementById('rules-btn');
+        const rulesModal = document.getElementById('rules-modal');
+        const closeRules = document.getElementById('close-rules');
+
+        function createBoard() {
+            spaces.forEach((space, index) => {
+                const spaceDiv = document.createElement('div');
+                spaceDiv.classList.add('space', space.type);
+                const label = space.label || index + 1;
+                spaceDiv.innerHTML = `<span class="space-label">${label}</span>`;
+                board.appendChild(spaceDiv);
+            });
+            updateTileIndicators();
+        }
+
+        function rollDice() {
+            return Math.floor(Math.random() * 6) + 1;
+        }
+
+        function updateTileIndicators() {
+            Array.from(board.children).forEach(space => {
+                space.classList.remove('player1', 'player2', 'both-players');
+                const icon = space.querySelector('.player-icon');
+                if (icon) icon.remove();
+            });
+
+            const pos1 = playerPositions[0];
+            const pos2 = playerPositions[1];
+            if (pos1 === pos2) {
+                board.children[pos1].classList.add('both-players');
+                const iconDiv = document.createElement('div');
+                iconDiv.classList.add('player-icon', 'player1-icon');
+                board.children[pos1].appendChild(iconDiv);
+                const iconDiv2 = document.createElement('div');
+                iconDiv2.classList.add('player-icon', 'player2-icon');
+                board.children[pos1].appendChild(iconDiv2);
+            } else {
+                board.children[pos1].classList.add('player1');
+                const iconDiv1 = document.createElement('div');
+                iconDiv1.classList.add('player-icon', 'player1-icon');
+                board.children[pos1].appendChild(iconDiv1);
+                board.children[pos2].classList.add('player2');
+                const iconDiv2 = document.createElement('div');
+                iconDiv2.classList.add('player-icon', 'player2-icon');
+                board.children[pos2].appendChild(iconDiv2);
+            }
+
+            const space1 = spaces[pos1];
+            const space2 = spaces[pos2];
+            let tileType1 = space1.type.charAt(0).toUpperCase() + space1.type.slice(1);
+            let tileType2 = space2.type.charAt(0).toUpperCase() + space2.type.slice(1);
+            let color1 = '';
+            let color2 = '';
+            let bgColor = '';
+            switch (space1.type) {
+                case 'start': color1 = 'Blue'; break;
+                case 'element': color1 = 'Gray'; break;
+                case 'formula': color1 = 'Green'; break;
+                case 'challenge': color1 = 'Yellow'; break;
+                case 'penalty': color1 = 'Red'; break;
+                case 'finish': color1 = 'Gold'; break;
+            }
+            switch (space2.type) {
+                case 'start': color2 = 'Blue'; break;
+                case 'element': color2 = 'Gray'; break;
+                case 'formula': color2 = 'Green'; break;
+                case 'challenge': color2 = 'Yellow'; break;
+                case 'penalty': color2 = 'Red'; break;
+                case 'finish': color2 = 'Gold'; break;
+            }
+            switch (spaces[playerPositions[currentPlayer]].type) {
+                case 'start': bgColor = '#00BFFF'; break;
+                case 'element': bgColor = '#a9a9a9'; break;
+                case 'formula': bgColor = '#7CFC00'; break;
+                case 'challenge': bgColor = '#FFFFE0'; break;
+                case 'penalty': bgColor = '#FF6347'; break;
+                case 'finish': bgColor = '#FFD700'; break;
+            }
+            tileIndicator.textContent = `Player 1 is on a ${color1} ${tileType1} Tile | Player 2 is on a ${color2} ${tileType2} Tile`;
+            analogueIndicator.textContent = spaces[playerPositions[currentPlayer]].type.toUpperCase();
+            analogueIndicator.style.backgroundColor = bgColor;
+        }
+
+        function movePlayer(playerIndex, spacesToMove) {
+            playerPositions[playerIndex] = Math.min(Math.max(playerPositions[playerIndex] + spacesToMove, 0), boardSize - 1);
+            updateTileIndicators();
+        }
+
+        function startTimer(tileType, callback) {
+            timeLeft = tileType === 'element' ? 10 : tileType === 'formula' ? 45 : 60;
+            timerDisplay.textContent = `Time: ${timeLeft}`;
+            
+            // Play countdown melody at start
+            playCountdownStartSound();
+            
+            timerInterval = setInterval(() => {
+                timeLeft--;
+                timerDisplay.textContent = `Time: ${timeLeft}`;
+                
+                // Play tick sound every second
+                playCountdownTick();
+                
+                // Play descending tones as time runs out
+                if (timeLeft <= 5 && timeLeft > 0) {
+                    const frequencies = [400, 350, 300, 250, 200];
+                    playTimerTone(frequencies[5 - timeLeft], 0.15);
+                }
+                
+                if (timeLeft <= 0) {
+                    clearInterval(timerInterval);
+                    stopAllTones();
+                    // Play warning beep
+                    playTimerTone(150, 0.3);
+                    modal.style.display = 'none';
+                    message.textContent = `Player ${currentPlayer + 1}: Time's up! Go back 1 space.`;
+                    movePlayer(currentPlayer, -1);
+                    switchTurn();
+                    rollBtn.disabled = false;
+                    callback(null);
+                }
+            }, 1000);
+        }
+        
+        // Countdown start sound - ascending notes
+        function playCountdownStartSound() {
+            initAudioContext();
+            const now = audioContext.currentTime;
+            const startFrequencies = [300, 400, 500, 600];
+            
+            startFrequencies.forEach((freq, index) => {
+                const osc = audioContext.createOscillator();
+                const gain = audioContext.createGain();
+                
+                osc.connect(gain);
+                gain.connect(audioContext.destination);
+                
+                osc.frequency.value = freq;
+                osc.type = 'sine';
+                
+                const startTime = now + (index * 0.1);
+                gain.gain.setValueAtTime(0.08, startTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, startTime + 0.1);
+                
+                osc.start(startTime);
+                osc.stop(startTime + 0.1);
+            });
+        }
+        
+        // Countdown tick sound - every second
+        function playCountdownTick() {
+            initAudioContext();
+            const now = audioContext.currentTime;
+            
+            const osc = audioContext.createOscillator();
+            const gain = audioContext.createGain();
+            
+            osc.connect(gain);
+            gain.connect(audioContext.destination);
+            
+            osc.frequency.value = 800;
+            osc.type = 'sine';
+            
+            gain.gain.setValueAtTime(0.06, now);
+            gain.gain.exponentialRampToValueAtTime(0.01, now + 0.08);
+            
+            osc.start(now);
+            osc.stop(now + 0.08);
+        }
+        
+        // Correct answer sound - ascending victory melody
+        function playCorrectSound() {
+            initAudioContext();
+            const now = audioContext.currentTime;
+            const correctFrequencies = [523, 659, 784, 987]; // C5, E5, G5, B5
+            
+            correctFrequencies.forEach((freq, index) => {
+                const osc = audioContext.createOscillator();
+                const gain = audioContext.createGain();
+                
+                osc.connect(gain);
+                gain.connect(audioContext.destination);
+                
+                osc.frequency.value = freq;
+                osc.type = 'sine';
+                
+                const startTime = now + (index * 0.15);
+                gain.gain.setValueAtTime(0.1, startTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, startTime + 0.15);
+                
+                osc.start(startTime);
+                osc.stop(startTime + 0.15);
+            });
+        }
+        
+        // Wrong answer sound - descending sad melody
+        function playWrongSound() {
+            initAudioContext();
+            const now = audioContext.currentTime;
+            const wrongFrequencies = [523, 440, 349, 261]; // C5, A4, F4, C4
+            
+            wrongFrequencies.forEach((freq, index) => {
+                const osc = audioContext.createOscillator();
+                const gain = audioContext.createGain();
+                
+                osc.connect(gain);
+                gain.connect(audioContext.destination);
+                
+                osc.frequency.value = freq;
+                osc.type = 'sine';
+                
+                const startTime = now + (index * 0.15);
+                gain.gain.setValueAtTime(0.1, startTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, startTime + 0.15);
+                
+                osc.start(startTime);
+                osc.stop(startTime + 0.15);
+            });
+        }
+
+        function stopTimer() {
+            if (timerInterval) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+            }
+            stopAllTones();
+        }
+
+        function showModal(question, tileType, callback) {
+            taskQuestion.textContent = `Player ${currentPlayer + 1}: ${question}`;
+            taskAnswer.value = '';
+            modal.style.display = 'flex';
+            startTimer(tileType, callback);
+            submitAnswer.onclick = () => {
+                stopTimer();
+                callback(taskAnswer.value.trim());
+                modal.style.display = 'none';
+            };
+        }
+
+        function switchTurn() {
+            questionAskedThisTurn = false;
+            currentPlayer = 1 - currentPlayer;
+            rollBtn.textContent = `Player ${currentPlayer + 1} Roll Dice`;
+            updateTileIndicators();
+        }
+
+        function resolveSpace() {
+            if (gameOver) return;
+
+            const space = spaces[playerPositions[currentPlayer]];
+            const playerNum = currentPlayer + 1;
+
+            if (space.type === 'penalty') {
+                message.textContent = `Player ${playerNum}: Penalty! Go back 2 spaces.`;
+                movePlayer(currentPlayer, -2);
+                setTimeout(() => {
+                    switchTurn();
+                    rollBtn.disabled = false;
+                }, 500);
+            } else if ((space.type === 'element' || space.type === 'formula' || space.type === 'challenge') && !questionAskedThisTurn) {
+                questionAskedThisTurn = true;
+                showModal(space.question, space.type, (answer) => {
+                    if (answer === null) return;
+                    if (answer === space.answer) {
+                        message.textContent = `Player ${playerNum}: Correct!`;
+                    } else {
+                        message.textContent = `Player ${playerNum}: Incorrect. Go back 1 space.`;
+                        movePlayer(currentPlayer, -1);
+                    }
+                    switchTurn();
+                    rollBtn.disabled = false;
+                });
+            } else if (space.type === 'finish' && !questionAskedThisTurn) {
+                questionAskedThisTurn = true;
+                showModal(space.question, 'challenge', (answer) => {
+                    if (answer === null) return;
+                    if (answer === space.answer) {
+                        message.textContent = `Congratulations! Player ${playerNum} wins Symbolic Solver!`;
+                        gameOver = true;
+                    } else {
+                        message.textContent = `Player ${playerNum}: Incorrect. Try again on your next turn.`;
+                        switchTurn();
+                        rollBtn.disabled = false;
+                    }
+                });
+            } else {
+                switchTurn();
+                rollBtn.disabled = false;
+            }
+        }
+
+        rollBtn.addEventListener('click', () => {
+            if (gameOver) return;
+            questionAskedThisTurn = false;
+            const roll = rollDice();
+            diceDisplay.textContent = `🎲 ${roll}`;
+            rollBtn.disabled = true;
+            movePlayer(currentPlayer, roll);
+            resolveSpace();
+        });
+
+        rulesBtn.addEventListener('click', () => {
+            rulesModal.style.display = 'flex';
+        });
+
+        closeRules.addEventListener('click', () => {
+            rulesModal.style.display = 'none';
+        });
+
+        createBoard();
+        updateTileIndicators();
+    </script>
+</body>
+</html>
